@@ -6,9 +6,11 @@ import numpy as np
 import pytest
 from sklearn.feature_extraction.text import TfidfVectorizer
 
+from tfidfsum import SummarizationError
+from tfidfsum.apostrophes import normalize_apostrophes
 from tfidfsum.cli import main
 from tfidfsum.sentences import detect_lang, split_sentences
-from tfidfsum.stopwords import stopwords_for
+from tfidfsum.stopwords import UKRAINIAN_STOPWORDS, stopwords_for
 from tfidfsum.summarizer import _TOKEN_PATTERN, summarize
 
 UK_TEXT = (
@@ -139,3 +141,78 @@ class TestCli:
         src = tmp_path / "empty.txt"
         src.write_text("", encoding="utf-8")
         assert main([str(src)]) == 1
+
+
+APOSTROPHE_VARIANTS = ["\u2019", "\u02bc", "\u2018", "`", "\u00b4", "\u2032", "\u02b9", "\uff07"]
+
+
+class TestApostrophes:
+    @pytest.mark.parametrize("variant", APOSTROPHE_VARIANTS)
+    def test_variant_normalized_between_letters(self, variant):
+        assert normalize_apostrophes(f"м{variant}ясо, don{variant}t") == "м'ясо, don't"
+
+    def test_ascii_unchanged(self):
+        assert normalize_apostrophes("м'ясо") == "м'ясо"
+
+    @pytest.mark.parametrize("variant", APOSTROPHE_VARIANTS)
+    def test_quotes_around_words_untouched(self, variant):
+        text = f"він сказав {variant}цитата{variant} і пішов, {variant}12{variant}"
+        assert normalize_apostrophes(text) == text
+
+    def test_stopwords_are_normalized(self):
+        assert all(normalize_apostrophes(w) == w for w in UKRAINIAN_STOPWORDS)
+
+    @pytest.mark.parametrize("variant", ["\u2019", "\u02bc"])
+    def test_variant_counts_with_ascii_twin(self, variant):
+        # м'ясо and мʼясо must be one term, not two with split weight.
+        text = (
+            f"Ми купили м'ясо на ринку. Свіже м{variant}ясо коштує дорого. Кіт спав на підвіконні."
+        )
+        terms = dict(summarize(text, n_sentences=2).top_terms)
+        ascii_terms = dict(summarize(text.replace(variant, "'"), n_sentences=2).top_terms)
+        assert terms == ascii_terms
+        assert "м'ясо" in terms
+        assert not any(variant in t for t in terms)
+
+
+STOPWORD_ONLY = {
+    "uk": "Це так. Це і ми. Ви та він. 2024 1999.",
+    "en": "It is the one. And so it was. 2024 1999.",
+}
+
+
+class TestEmptyVocabulary:
+    @pytest.mark.parametrize("lang", ["uk", "en"])
+    def test_stopword_only_text_raises(self, lang):
+        with pytest.raises(SummarizationError, match="no content words"):
+            summarize(STOPWORD_ONLY[lang], lang=lang)
+
+    def test_is_a_value_error(self):
+        assert issubclass(SummarizationError, ValueError)
+        with pytest.raises(ValueError):
+            summarize(STOPWORD_ONLY["uk"], lang="uk")
+
+    def test_no_fallback_to_first_sentences(self):
+        # Must not quietly return something that looks like a summary.
+        with pytest.raises(SummarizationError):
+            summarize(STOPWORD_ONLY["en"], n_sentences=1)
+
+    def test_cli_prints_message_and_exits_1(self, tmp_path: Path, capsys):
+        src = tmp_path / "stop.txt"
+        src.write_text(STOPWORD_ONLY["uk"], encoding="utf-8")
+        assert main([str(src), "--lang", "uk"]) == 1
+        captured = capsys.readouterr()
+        assert captured.out == ""
+        assert captured.err.startswith("error: no content words left")
+        assert "Traceback" not in captured.err
+
+
+def test_summary_keeps_original_apostrophes():
+    # Normalization is for scoring only; picked sentences come back verbatim.
+    text = "Мʼясо дороге. Сімʼя купує мʼясо щотижня. Погода сьогодні гарна."
+    result = summarize(text, n_sentences=3)
+    assert result.sentences == [
+        "Мʼясо дороге.",
+        "Сімʼя купує мʼясо щотижня.",
+        "Погода сьогодні гарна.",
+    ]

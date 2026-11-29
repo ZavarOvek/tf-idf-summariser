@@ -5,7 +5,19 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Added
+- `SummarizationError` (a `ValueError` subclass, exported from the package) is
+  raised when multi-sentence input has no content words left after stop-word
+  removal, instead of scikit-learn's "empty vocabulary" `ValueError`. The CLI
+  prints the message and exits with code 1.
+
 ### Fixed
+- Apostrophe variants inside words (`’ ʼ ‘ \` ´ ′ ʹ ＇`) are normalized to the ASCII
+  apostrophe for scoring, so `м'ясо`, `м’ясо` and `мʼясо` are one term instead
+  of three. Only apostrophes between two letters are touched; quotation marks
+  around words are left alone. Summary sentences are still returned exactly as
+  written in the input. The bundled stopword list goes through the same
+  normalization.
 - `--normalize` averaged an L2-normalized row, whose mean is 1/sqrt(n) for n
   equal weights: instead of removing the long-sentence bias it created a
   short-sentence one, and any one-word sentence scored the maximum 1.0. It now

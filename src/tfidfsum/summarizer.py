@@ -21,11 +21,16 @@ import numpy as np
 from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.preprocessing import normalize as l2_normalize
 
+from .apostrophes import normalize_apostrophes
 from .sentences import detect_lang, split_sentences
 from .stopwords import stopwords_for
 
 # Words with letters (Cyrillic or Latin), apostrophes and in-word hyphens
 _TOKEN_PATTERN = r"[а-щьюяєіїґa-z]+(?:['\u2019\-][а-щьюяєіїґa-z]+)*"
+
+
+class SummarizationError(ValueError):
+    """The text cannot be summarized (e.g. it has no content words)."""
 
 
 @dataclass
@@ -59,6 +64,8 @@ def summarize(
     if n_sentences is not None and n_sentences < 1:
         raise ValueError("n_sentences must be >= 1")
 
+    # Sentences are returned verbatim; only the copies fed to the vectorizer are
+    # normalized, so an extractive summary never rewrites the author's text.
     sentences = split_sentences(text)
     if len(sentences) <= 1:
         return Summary(sentences, list(range(len(sentences))), 1.0)
@@ -72,7 +79,14 @@ def summarize(
         stop_words=stopwords_for(lang),
         norm=None,
     )
-    raw = vectorizer.fit_transform(sentences)
+    normalized = [normalize_apostrophes(sentence) for sentence in sentences]
+    analyzer = vectorizer.build_analyzer()
+    if not any(analyzer(sentence) for sentence in normalized):
+        raise SummarizationError(
+            "no content words left after stop-word removal: the text consists only of "
+            "stop words, numbers or symbols"
+        )
+    raw = vectorizer.fit_transform(normalized)
     # Identical to TfidfVectorizer's default norm="l2" output.
     matrix = l2_normalize(raw)
 

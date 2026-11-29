@@ -1,7 +1,7 @@
 **English** | [Українська](README.uk.md)
 
 [![CI](https://github.com/ZavarOvek/tf-idf-summariser/actions/workflows/ci.yml/badge.svg)](https://github.com/ZavarOvek/tf-idf-summariser/actions/workflows/ci.yml)
-[![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-blue)](https://www.python.org/downloads/)
+[![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-blue)](https://www.python.org/downloads/)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 [![Ruff](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/ruff/main/assets/badge/v2.json)](https://github.com/astral-sh/ruff)
 
@@ -69,6 +69,10 @@ result = summarize(open("article.txt", encoding="utf-8").read(), ratio=0.3)
 print(result.text)
 print(result.compression, result.top_terms[:5])
 ```
+
+Text with no content words left after stop-word removal (only stop words,
+numbers or symbols) raises `tfidfsum.SummarizationError`, a subclass of
+`ValueError`; the CLI prints its message and exits with code 1.
 
 ## Limitations & roadmap
 
