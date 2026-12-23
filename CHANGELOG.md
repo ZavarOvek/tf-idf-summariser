@@ -23,6 +23,9 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
   short-sentence one, and any one-word sentence scored the maximum 1.0. It now
   averages raw TF-IDF weights per distinct term. Default (sum) scoring and
   `top_terms` are unchanged.
+- Ukrainian stopword list: removed the stray entries `ла` and `силу`, added the
+  missing function words `бо`, `їй`, `нього`, `цю`, `якого`, `яку`. Scores of
+  sentences containing them change slightly.
 - `n_sentences` below 1 raises `ValueError`; `--sentences` rejects it with exit
   code 2. `-1` used to return every sentence but one, `0` silently fell back
   to `--ratio`.

@@ -159,6 +159,10 @@ class TestApostrophes:
         text = f"він сказав {variant}цитата{variant} і пішов, {variant}12{variant}"
         assert normalize_apostrophes(text) == text
 
+    def test_stopwords_hold_function_words_only(self):
+        assert {"бо", "їй", "нього", "цю", "якого", "яку"} <= set(UKRAINIAN_STOPWORDS)
+        assert not {"ла", "силу"} & set(UKRAINIAN_STOPWORDS)
+
     def test_stopwords_are_normalized(self):
         assert all(normalize_apostrophes(w) == w for w in UKRAINIAN_STOPWORDS)
 
