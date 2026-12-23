@@ -9,27 +9,25 @@
 
 A command-line tool and Python library for extractive text summarization:
 each sentence is scored by the TF-IDF weights of its terms, and the
-top-weighted sentences are returned **in their original order** to preserve
-coherence.
+top-weighted sentences are returned **in their original order**, so the summary
+reads coherently.
 
-Built as a production rewrite of my applied-linguistics coursework at Taras
+It grew out of my applied-linguistics coursework at Taras
 Shevchenko National University of Kyiv.
 
 ## Features
 
-- Works for Ukrainian and English out of the box, with automatic language
-  detection and per-language stopword lists
-- No model downloads: a self-contained regex sentence splitter with an
-  abbreviation guard (`тис.`, `напр.`, `Dr.`, `e.g.`) replaces punkt, so the
-  tool runs identically in any environment
+- Ukrainian and English, with a stopword list for each. The language is
+  detected by script: any mostly Cyrillic text is treated as Ukrainian
+- No model downloads: sentences are split by a regex that knows common
+  abbreviations (`тис.`, `напр.`, `Dr.`, `e.g.`)
 - Summary size by ratio (`--ratio 0.3`) or exact sentence count
   (`--sentences 5`)
 - Optional length-bias correction (`--normalize`): score by the mean raw
   TF-IDF weight per distinct term instead of the sum, so neither long nor
   short sentences win by length alone
 - Reports compression ratio and the highest-weighted terms of the document
-- Transparent and deterministic — no training, no API calls; fully tested
-  (pytest)
+- Deterministic, with no training and no API calls
 
 ## Install
 
@@ -40,7 +38,7 @@ pip install .
 ## Usage
 
 ```bash
-tfidf-sum article.txt --sentences 3 --top-terms 5
+tfidf-sum examples/sample_uk.txt --sentences 3 --top-terms 5
 ```
 
 ```
@@ -54,11 +52,14 @@ top terms:
   мови        0.677
   частотний   0.663
   стилю       0.654
+  текстах     0.654
+  полонини    0.500
 ```
 
-Off-topic sentences in the source (in the bundled example — two sentences
-about the Carpathians in a text about corpus linguistics) are correctly left
-out of the summary.
+This text about corpus linguistics has two off-topic sentences about the
+Carpathians. They are left out here, but TF-IDF has no notion of topic: with
+`--normalize` one of them gets in, because it consists of rare words.
+`compression` is the share of the text that was kept.
 
 ## As a library
 
@@ -76,7 +77,8 @@ numbers or symbols) raises `tfidfsum.SummarizationError`, a subclass of
 
 ## Limitations & roadmap
 
-Extractive summarization reuses source sentences verbatim — no paraphrasing.
+Extractive summarization reuses source sentences verbatim, so a pronoun at the
+start of a sentence can lose its noun, like «Він» ("it") in the example above.
 Planned: optional lemmatization for Ukrainian (pymorphy3) to merge inflected
 forms before weighting, and a positional prior for news-style texts.
 
